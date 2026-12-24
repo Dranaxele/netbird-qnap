@@ -220,6 +220,19 @@ start_service() {
     # Log qpkg.conf state for debugging
     log "qpkg.conf: WebUI=$(/sbin/getcfg $QPKG_NAME WebUI -f $CONF 2>/dev/null) Web_Port=$(/sbin/getcfg $QPKG_NAME Web_Port -f $CONF 2>/dev/null)"
 
+    # NetBird stores its peer state in /var/lib/netbird by default, which on
+    # QNAP lives on the runtime root filesystem and is not preserved across a
+    # full NAS reboot. Point the daemon at a persistent directory inside the
+    # QPKG install path instead, and migrate any existing registered state
+    # there once so an upgrade does not silently re-enroll the peer.
+    NETBIRD_STATE_DIR="${QPKG_ROOT}/data"
+    mkdir -p "$NETBIRD_STATE_DIR" 2>/dev/null
+    if [ ! -f "${NETBIRD_STATE_DIR}/default.json" ] && [ -f /var/lib/netbird/default.json ]; then
+        cp -a /var/lib/netbird/. "${NETBIRD_STATE_DIR}/" 2>/dev/null
+        log "Migrated existing NetBird state from /var/lib/netbird to ${NETBIRD_STATE_DIR}"
+    fi
+    export NB_STATE_DIR="$NETBIRD_STATE_DIR"
+
     # Start netbird daemon
     log "Starting netbird daemon..."
 
